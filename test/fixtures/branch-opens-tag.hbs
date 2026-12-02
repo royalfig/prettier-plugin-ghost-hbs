@@ -1,0 +1,11 @@
+<div class="post-list">
+{{#foreach posts}}
+{{#if ../projects}}
+<button class="card" data-id="{{slug}}">
+{{else}}
+<a class="card" href="{{url}}">
+{{/if}}
+<span>{{title}}</span>
+{{#if ../projects}}</button>{{else}}</a>{{/if}}
+{{/foreach}}
+</div>

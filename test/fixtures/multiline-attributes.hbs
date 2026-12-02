@@ -1,0 +1,17 @@
+<picture>
+<img
+srcset="
+          {{img_url feature_image size="400"}} 400w,
+          {{img_url feature_image size="800"}} 800w"
+sizes="50vw"
+alt="{{title}}"
+/>
+</picture>
+{{#get "posts"
+filter="id:[aaa,bbb,
+    ccc]"
+include="tags"}}
+{{#foreach posts}}
+<h2>{{title}}</h2>
+{{/foreach}}
+{{/get}}

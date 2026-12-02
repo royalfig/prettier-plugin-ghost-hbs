@@ -1,0 +1,10 @@
+<div>
+  {{#if link}}
+    <a href="{{link}}">
+  {{/if}}
+  <span>only one branch opens a tag: indented, but depth after the block is unaffected</span>
+  {{#if link}}
+    </a>
+  {{/if}}
+  <p>back to normal</p>
+</div>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="{{@site.locale}}">
+<head>
+<meta charset="utf-8">
+{{!-- gtb inlines these by exact match: quotes and spacing must survive --}}
+<script src="{{asset "built/js/critical/index.js"}}"></script>
+<link rel="stylesheet" href="{{asset "built/css/critical/index.css"}}">
+    {{#is "home"}}
+  <link rel="stylesheet" href="{{asset "built/css/critical/home/index.css"}}">
+    {{/is}}
+{{ghost_head}}
+</head>
+<body class="{{body_class}}">
+{{> "sidebar"}}
+        <main>
+{{{body}}}
+        </main>
+{{ghost_foot}}
+</body>
+</html>

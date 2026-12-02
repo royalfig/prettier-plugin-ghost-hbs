@@ -1,0 +1,11 @@
+<ul>
+  {{#foreach navigation}}
+    {{#match slug "home"}}
+      <li>{{> "icons/home-icon"}}{{label}}</li>
+    {{else match slug "writing"}}
+      <li>{{> "icons/pen-icon"}}{{label}}</li>
+    {{^}}
+      <li>{{label}}</li>
+    {{/match}}
+  {{/foreach}}
+</ul>
