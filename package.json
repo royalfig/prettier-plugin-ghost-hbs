@@ -42,7 +42,7 @@
   "author": "Ryan Feigenbaum",
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "peerDependencies": {
     "prettier": "^3.0.0"
