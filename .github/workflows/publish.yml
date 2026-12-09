@@ -1,0 +1,45 @@
+name: Publish to npm
+
+# Publishes with npm trusted publishing (OIDC): no npm token is stored in the
+# repo. The trusted publisher is configured on npmjs.com for this workflow
+# file, so keep the filename as publish.yml.
+#
+# Release: bump "version" in package.json, commit, then
+#   git tag v0.2.0 && git push --follow-tags
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  id-token: write # Required for OIDC
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24" # ships npm >= 11.5.1, required for trusted publishing
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false # never use caching in release builds
+
+      - name: Tag matches package.json version
+        run: |
+          version="v$(node -p 'require("./package.json").version')"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json ($version)"
+            exit 1
+          fi
+
+      - run: npm install -g pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # prepublishOnly typechecks, tests, and rebuilds dist
+      - name: Publish to npm
+        run: npm publish

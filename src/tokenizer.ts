@@ -70,6 +70,44 @@ export function classifyMustache(src: string): MustacheKind {
   return "expr";
 }
 
+/**
+ * Index just past the mustache that starts at `at`. String literals inside it
+ * (and whole comments) are appended to `protectedRanges` when given.
+ * Throws GhostHbsSyntaxError if the mustache is unclosed.
+ */
+export function scanMustache(text: string, at: number, protectedRanges?: Range[]): number {
+  let open = 0;
+  while (text[at + open] === "{") open++;
+  const inner = at + open + (text[at + open] === "~" ? 1 : 0);
+
+  // Comments end at the first closer; their contents may hold quotes or braces.
+  if (text[inner] === "!") {
+    const closer = text.startsWith("!--", inner) ? /--~?\}\}/g : /\}\}/g;
+    closer.lastIndex = inner;
+    const match = closer.exec(text);
+    if (!match) throw new GhostHbsSyntaxError("Unclosed Handlebars comment", text, at);
+    const end = match.index + match[0].length;
+    protectedRanges?.push({ start: at, end });
+    return end;
+  }
+
+  const close = "}".repeat(open);
+  let i = at + open;
+  while (i < text.length) {
+    if (text.startsWith(close, i)) return i + close.length;
+    const c = text[i];
+    if (c === '"' || c === "'") {
+      const endQuote = text.indexOf(c, i + 1);
+      if (endQuote === -1) throw new GhostHbsSyntaxError("Unclosed string in Handlebars expression", text, i);
+      protectedRanges?.push({ start: i + 1, end: endQuote });
+      i = endQuote + 1;
+      continue;
+    }
+    i++;
+  }
+  throw new GhostHbsSyntaxError("Unclosed Handlebars expression", text, at);
+}
+
 const TAG_NAME = /[a-zA-Z][\w:-]*/y;
 
 export function tokenize(text: string): TokenizeResult {
@@ -84,38 +122,7 @@ export function tokenize(text: string): TokenizeResult {
     return (TAG_NAME.exec(text)?.[0] ?? "").toLowerCase();
   };
 
-  /** Index just past the mustache that starts at `at`. */
-  const readMustache = (at: number): number => {
-    let open = 0;
-    while (text[at + open] === "{") open++;
-    const inner = at + open + (text[at + open] === "~" ? 1 : 0);
-
-    // Comments end at the first closer; their contents may hold quotes or braces.
-    if (text[inner] === "!") {
-      const closer = text.startsWith("!--", inner) ? /--~?\}\}/g : /\}\}/g;
-      closer.lastIndex = inner;
-      const match = closer.exec(text) ?? fail("Unclosed Handlebars comment", at);
-      const end = match.index + match[0].length;
-      protectedRanges.push({ start: at, end });
-      return end;
-    }
-
-    const close = "}".repeat(open);
-    let i = at + open;
-    while (i < text.length) {
-      if (text.startsWith(close, i)) return i + close.length;
-      const c = text[i];
-      if (c === '"' || c === "'") {
-        const endQuote = text.indexOf(c, i + 1);
-        if (endQuote === -1) fail("Unclosed string in Handlebars expression", i);
-        protectedRanges.push({ start: i + 1, end: endQuote });
-        i = endQuote + 1;
-        continue;
-      }
-      i++;
-    }
-    return fail("Unclosed Handlebars expression", at);
-  };
+  const readMustache = (at: number): number => scanMustache(text, at, protectedRanges);
 
   /** Index just past the `<tag …>` that starts at `at`. Quotes and mustaches inside are opaque. */
   const readTag = (at: number): number => {

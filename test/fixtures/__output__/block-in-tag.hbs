@@ -1,5 +1,9 @@
 <article class="project" {{#unless active}}hidden{{/unless}} data-id="{{slug}}">
-  <video {{#if active}}autoplay preload="auto"{{else}}preload="metadata"{{/if}} loop muted>
+  <video
+    {{#if active}}autoplay preload="auto"{{else}}preload="metadata"{{/if}}
+    loop
+    muted
+  >
     <source src="{{asset (concat '/video/' slug '.mp4')}}" type="video/mp4">
   </video>
 </article>

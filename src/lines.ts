@@ -1,9 +1,15 @@
 /**
- * Turns tokens into lines, each with an indent depth and a verbatim flag.
+ * Turns tokens into a flat list of nodes, one per source line or group of
+ * lines, each with an indent depth:
  *
- * v1 keeps the author's line breaks and only re-indents, so the "AST" is a
- * list of lines. Depth comes from a stack that tracks HTML elements and
- * Handlebars blocks together:
+ * - `tag`: an opening tag alone on its line(s), which the printer lays out on
+ *   one line or one attribute per line (see tag.ts)
+ * - `embed`: the contents of a <style> or <script>, formatted as CSS/JS/JSON
+ *   when Prettier's embedded formatting is on
+ * - `line`: everything else, re-indented and otherwise kept as written
+ *
+ * Depth comes from a stack that tracks HTML elements and Handlebars blocks
+ * together:
  *
  * - Opening an element or a block adds a level. Void elements, self-closing
  *   tags, partials and expressions don't.
@@ -23,9 +29,11 @@
  *   verbatim: adding indentation there would change the template's output.
  */
 
+import { GTB_CRITICAL_TAG, splitTag } from "./tag.js";
 import { tokenize, type Range, type Token } from "./tokenizer.js";
 
 export interface Line {
+  type: "line";
   /** Source text of the line, without the newline. */
   text: string;
   depth: number;
@@ -35,12 +43,46 @@ export interface Line {
   keepTrailing: boolean;
 }
 
+export interface Tag {
+  type: "tag";
+  depth: number;
+  name: string;
+  /** Attributes (and in-tag blocks), each printed as written. */
+  units: string[];
+  selfClosing: boolean;
+  /** Whitespace after the tag that belongs to a <pre>/<textarea>. */
+  trailing: string;
+}
+
+export interface Embed {
+  type: "embed";
+  /** Depth of the closing tag; the contents sit one level deeper. */
+  depth: number;
+  parser: "css" | "babel" | "json";
+  content: string;
+  /** The closing tag's line, trimmed. */
+  closer: string;
+  /** The contents and closing line as written, printed when not formatted. */
+  original: string[];
+}
+
+export type Node = Line | Tag | Embed;
+
 export interface Root {
   type: "root";
   start: number;
   end: number;
-  lines: Line[];
+  children: Node[];
 }
+
+const SCRIPT_PARSERS: Record<string, Embed["parser"]> = {
+  "": "babel",
+  "text/javascript": "babel",
+  "application/javascript": "babel",
+  module: "babel",
+  "application/json": "json",
+  "application/ld+json": "json",
+};
 
 const VOID_ELEMENTS = new Set([
   "area", "base", "br", "col", "embed", "hr", "img", "input",
@@ -242,21 +284,98 @@ export function parse(text: string): Root {
     }
   }
 
-  // ---- lines ----------------------------------------------------------------
+  // ---- nodes ----------------------------------------------------------------
   /** The newline at `offset` is inside `r`. */
   const newlineInside = (offset: number, r: Range) => r.start <= offset && offset < r.end;
+  const keepTrailing = (l: number) => protectedRanges.some((r) => newlineInside(lineEnd(l), r));
+  const ignored = (from: number, to: number) => verbatim.slice(from, to + 1).some(Boolean);
 
-  const lines: Line[] = [];
-  for (let l = 0; l < lineCount; l++) {
+  const lineNode = (l: number): Line => {
     const s = lineStart(l);
-    const e = lineEnd(l);
-    lines.push({
-      text: text.slice(s, e),
+    return {
+      type: "line",
+      text: text.slice(s, lineEnd(l)),
       depth: depth[l] ?? 0,
       verbatim: verbatim[l]! || (l > 0 && protectedRanges.some((r) => newlineInside(s - 1, r))),
-      keepTrailing: protectedRanges.some((r) => newlineInside(e, r)),
-    });
-  }
+      keepTrailing: keepTrailing(l),
+    };
+  };
 
-  return { type: "root", start: 0, end: text.length, lines };
+  /** Nodes that replace a run of lines, keyed by their first line. */
+  const spans = new Map<number, { node: Node; lastLine: number }>();
+
+  tokens.forEach((t, index) => {
+    if (t.type !== "tag-open") return;
+    const startLine = lineOf(t.start);
+    const endLine = lineOf(t.end - 1);
+    const after = text.slice(t.end, lineEnd(endLine));
+
+    // An opening tag that has its line(s) to itself.
+    const source = text.slice(t.start, t.end);
+    if (
+      firstNonWs[startLine] === t.start &&
+      !after.trim() &&
+      !ignored(startLine, endLine) &&
+      !GTB_CRITICAL_TAG.test(source)
+    ) {
+      const parts = splitTag(source);
+      if (parts) {
+        spans.set(startLine, {
+          node: {
+            type: "tag",
+            depth: depth[startLine] ?? 0,
+            ...parts,
+            trailing: keepTrailing(endLine) ? after : "",
+          },
+          lastLine: endLine,
+        });
+      }
+    }
+
+    // <style>/<script> contents on their own lines, without Handlebars in them.
+    const raw = tokens[index + 1];
+    if ((t.name !== "style" && t.name !== "script") || raw?.type !== "raw" || after.trim()) return;
+    const closeLine = lineOf(raw.end);
+    if (firstNonWs[closeLine] !== raw.end || closeLine <= endLine + 1) return;
+    if (ignored(endLine + 1, closeLine)) return;
+
+    const content = text.slice(lineStart(endLine + 1), lineStart(closeLine) - 1);
+    if (!content.trim() || content.includes("{{")) return;
+
+    const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(source)?.[1]?.toLowerCase() ?? "";
+    const parser = t.name === "style" ? (type === "" || type === "text/css" ? "css" : undefined) : SCRIPT_PARSERS[type];
+    if (!parser) return;
+
+    const original: string[] = [];
+    for (let l = endLine + 1; l <= closeLine; l++) original.push(text.slice(lineStart(l), lineEnd(l)));
+    spans.set(endLine + 1, {
+      node: {
+        type: "embed",
+        depth: depth[closeLine] ?? 0,
+        parser,
+        content,
+        closer: original.at(-1)!.trim(),
+        original,
+      },
+      lastLine: closeLine,
+    });
+  });
+
+  const children: Node[] = [];
+  const isBlank = (n: Node | undefined) => n?.type === "line" && !n.verbatim && !n.text.trim();
+  for (let l = 0; l < lineCount; l++) {
+    const span = spans.get(l);
+    if (span) {
+      children.push(span.node);
+      l = span.lastLine;
+      continue;
+    }
+    const node = lineNode(l);
+    // Drop leading blank lines and collapse runs of them to one.
+    if (isBlank(node) && (children.length === 0 || isBlank(children.at(-1)))) continue;
+    children.push(node);
+  }
+  while (isBlank(children.at(-1))) children.pop();
+
+  return { type: "root", start: 0, end: text.length, children };
 }

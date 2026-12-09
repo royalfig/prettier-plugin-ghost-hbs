@@ -16,23 +16,31 @@ which rejects or damages ordinary Ghost templates:
 This plugin reads HTML and Handlebars in one pass and treats every mustache as a
 single unit, so it handles all of these.
 
-## What it does (v0.1)
+## What it does
 
-It re-indents. It keeps your line breaks and changes nothing but whitespace:
+- **Indents** by HTML element and Handlebars block nesting, with `{{else}}` lined
+  up with its `{{#if}}`. Your line breaks are kept.
+- **Lays out opening tags** that sit on their own line(s): on one line when it fits
+  `printWidth`, otherwise one attribute per line. In-tag blocks such as
+  `{{#if active}}autoplay{{/if}}` stay together.
+- **Formats `<style>` and `<script>` contents** with Prettier's CSS, JavaScript and
+  JSON printers, when they contain no Handlebars.
+- Strips trailing whitespace, collapses runs of blank lines, ends with one newline.
 
-- indents by HTML element and Handlebars block nesting, with `{{else}}` lined up
-  with its `{{#if}}`
-- strips trailing whitespace, collapses runs of blank lines, ends with one newline
-- leaves alone anything where whitespace matters: string literals, attribute
-  values, comments, and `<pre>`, `<script>`, `<style>` and `<textarea>` contents
+It leaves alone anything where whitespace matters or a change could alter output:
+string literals, attribute values, comments, `<pre>` and `<textarea>` contents,
+scripts and styles that contain `{{…}}` or have an unknown `type`, and tags whose
+last attribute ends in an unquoted `/`. It also never re-lays-out the exact tags
+[gtb](https://github.com/royalfig/ghost-theme-dev) looks for when it inlines
+critical assets (`{{asset "built/css/critical/…"}}`).
 
-It doesn't wrap long lines, reorder attributes or change quotes. It won't rewrite
-the exact tags that build tools such as [gtb](https://github.com/royalfig/ghost-theme-dev)
-look for when they inline critical assets.
+It doesn't yet wrap tags that share a line with other content
+(`<a href="…">{{title}}</a>`), long mustaches, or text.
 
-**Guarantee:** the output differs from the input only in whitespace, outside the
-places listed above. This is checked against every template in Ghost's Casper and
-Source themes.
+**Guarantee:** outside `<style>`/`<script>` contents, the output differs from the
+input only in whitespace. This is checked against every template in Ghost's Casper
+and Source themes. Set `embeddedLanguageFormatting: "off"` to apply the guarantee
+everywhere.
 
 ## Install
 
@@ -52,7 +60,8 @@ claims `.hbs`, set it explicitly:
 { "overrides": [{ "files": "*.hbs", "options": { "parser": "ghost-hbs" } }] }
 ```
 
-Uses Prettier's `tabWidth` and `useTabs`.
+Respects Prettier's `printWidth`, `tabWidth`, `useTabs`, `bracketSameLine` and
+`embeddedLanguageFormatting` options.
 
 ## Opting out
 
@@ -72,10 +81,14 @@ HTML comments (`<!-- prettier-ignore -->`) work too.
 - `src/tokenizer.ts`: splits the template into HTML and Handlebars tokens, and
   records the ranges where whitespace is significant.
 - `src/lines.ts`: computes each line's indent from a stack of open elements and
-  blocks. Where `{{#if}}` and `{{else}}` open different elements, the branches are
-  reconciled. If the branches can't be reconciled, the depth after the block is
-  left unchanged instead of guessed.
-- `src/printer.ts`: prints the lines.
+  blocks, and groups lines into nodes (lines, tags, embedded CSS/JS). Where
+  `{{#if}}` and `{{else}}` open different elements, the branches are reconciled.
+  If the branches can't be reconciled, the depth after the block is left
+  unchanged instead of guessed.
+- `src/tag.ts`: splits an opening tag into attributes at whitespace outside
+  quotes, mustaches and in-tag blocks.
+- `src/printer.ts`: prints the nodes, and hands `<style>`/`<script>` contents to
+  Prettier's own printers.
 
 ## Development
 
@@ -100,6 +113,18 @@ GHOST_HBS_CORPUS=~/path/to/theme:~/path/to/other-theme pnpm test
 [Casper](https://github.com/TryGhost/Casper) and
 [Source](https://github.com/TryGhost/Source) themes, © Ghost Foundation, MIT
 licensed. See the `LICENSE` file in each folder.
+
+## Releasing
+
+Publishing runs from GitHub Actions with
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm
+token is stored anywhere:
+
+1. Bump `version` in `package.json` and commit.
+2. `git tag v<version> && git push --follow-tags`
+
+`publish.yml` checks the tag matches `package.json`, then typechecks, tests,
+builds and publishes with provenance.
 
 ## License
 

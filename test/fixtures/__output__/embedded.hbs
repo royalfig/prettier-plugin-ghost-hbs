@@ -1,0 +1,28 @@
+<head>
+  <style>
+    .a {
+      color: red;
+      margin: 0 auto;
+    }
+    .b > .c {
+      display: none;
+    }
+  </style>
+  <script>
+    const links = document.querySelectorAll("a");
+    links.forEach((l) => {
+      l.rel = "noopener";
+    });
+  </script>
+  <script type="application/ld+json">
+    { "@context": "https://schema.org", "@type": "Person", "name": "Example" }
+  </script>
+  <script>
+    // contains Handlebars: kept as written
+    const site = "{{@site.url}}";
+</script>
+  <script type="text/x-template">
+    <p>unknown type: kept as written</p>
+</script>
+  <style>.inline { kept: "on the tag line" }</style>
+</head>

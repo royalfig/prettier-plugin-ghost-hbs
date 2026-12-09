@@ -1,0 +1,24 @@
+<section class="project-list" id="projects" aria-labelledby="projects-title" data-active-slider="post-grid-left">
+<a
+  class="btn"
+  href="/"
+>content after the closing bracket: tag left as written</a>
+<div
+  class="card"
+  data-id="{{slug}}"
+>
+<img   src="{{img_url feature_image size="s"}}"   alt="{{title}}"/>
+<path d="M5 12h14M13 6l6 6-6 6"/>
+<a class="post-card post-card-{{@number}}" href="{{url}}" aria-label="{{title}}">text after the tag stays as written</a>
+<button type="button" class="project-item" data-id="{{slug}}" aria-controls="project-{{slug}}" aria-pressed="{{#if @first}}true{{else}}false{{/if}}">
+<img src=/unquoted/slash/ alt="a long tag that would wrap, but its last value ends in an unquoted slash" data-x=/y/>
+<div class="a"{{#if featured}} data-featured="true" data-rank="{{rank}}"{{/if}} data-slug="{{slug}}" data-kind="post">
+</div>
+</button>
+</div>
+<div>
+<div>
+<link rel="stylesheet" href="{{asset "built/css/critical/home/index.css"}}">
+</div>
+</div>
+</section>

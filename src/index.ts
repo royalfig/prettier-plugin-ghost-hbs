@@ -3,7 +3,7 @@ import { parse, type Root } from "./lines.js";
 import { printer } from "./printer.js";
 
 export { GhostHbsSyntaxError } from "./tokenizer.js";
-export type { Root, Line } from "./lines.js";
+export type { Root, Node, Line, Tag, Embed } from "./lines.js";
 
 export const languages: SupportLanguage[] = [
   {
@@ -23,6 +23,6 @@ export const parsers: Record<string, Parser<Root>> = {
   },
 };
 
-export const printers: Record<string, Printer<Root>> = {
+export const printers: Record<string, Printer> = {
   "ghost-hbs": printer,
 };
