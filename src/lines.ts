@@ -337,12 +337,13 @@ export function parse(text: string): Root {
     if ((t.name !== "style" && t.name !== "script") || raw?.type !== "raw" || after.trim()) return;
     const closeLine = lineOf(raw.end);
     if (firstNonWs[closeLine] !== raw.end || closeLine <= endLine + 1) return;
-    if (ignored(endLine + 1, closeLine)) return;
+    if (ignored(startLine, closeLine)) return;
 
     const content = text.slice(lineStart(endLine + 1), lineStart(closeLine) - 1);
     if (!content.trim() || content.includes("{{")) return;
 
-    const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(source)?.[1]?.toLowerCase() ?? "";
+    const type = typeAttribute(source);
+    if (type === null) return;
     const parser = t.name === "style" ? (type === "" || type === "text/css" ? "css" : undefined) : SCRIPT_PARSERS[type];
     if (!parser) return;
 
@@ -378,4 +379,17 @@ export function parse(text: string): Root {
   while (isBlank(children.at(-1))) children.pop();
 
   return { type: "root", start: 0, end: text.length, children };
+}
+
+/**
+ * The lowercased `type` of a <script>/<style> tag, "" when it has none, or null
+ * when it can't be told for sure (unsplittable tag, or `type` inside a block).
+ */
+function typeAttribute(source: string): string | null {
+  const units = splitTag(source)?.units;
+  if (!units) return null;
+  const k = units.findIndex((u) => /^type(?:=|$)/i.test(u));
+  if (k === -1) return units.some((u) => u.includes("{{") && /\btype\b/i.test(u)) ? null : "";
+  const value = /^type\s*=\s*(["']?)([^"'\s>]+)\1/i.exec(units.slice(k).join(" "))?.[2];
+  return value?.toLowerCase() ?? null;
 }

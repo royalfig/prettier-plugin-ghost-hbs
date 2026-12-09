@@ -5,7 +5,7 @@ name: Publish to npm
 # file, so keep the filename as publish.yml.
 #
 # Release: bump "version" in package.json, commit, then
-#   git tag v0.2.0 && git push --follow-tags
+#   git tag -a v0.2.0 -m v0.2.0 && git push --follow-tags
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
             exit 1
           fi
 
-      - run: npm install -g pnpm
+      - run: npm install -g pnpm@11 # keep in step with "packageManager"
       - run: pnpm install --frozen-lockfile
 
       # prepublishOnly typechecks, tests, and rebuilds dist

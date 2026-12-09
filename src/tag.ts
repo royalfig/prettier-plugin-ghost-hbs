@@ -32,6 +32,8 @@ export function splitTag(source: string): TagParts | null {
   if (!nameMatch || !source.endsWith(">")) return null;
 
   const body = source.slice(nameMatch[0].length, -1);
+  // A name that runs into a mustache (`<h{{level}}>`) can't be split from it.
+  if (body && !/^[ \t\n\r\f/]/.test(body)) return null;
   const units: string[] = [];
   let unitStart = -1;
   let blockDepth = 0;
@@ -45,7 +47,8 @@ export function splitTag(source: string): TagParts | null {
     let i = 0;
     while (i < body.length) {
       const c = body[i]!;
-      if (/\s/.test(c) && blockDepth === 0) {
+      // HTML separates attributes on ASCII whitespace only, not NBSP etc.
+      if (/[ \t\n\r\f]/.test(c) && blockDepth === 0) {
         flush(i);
         i++;
         continue;

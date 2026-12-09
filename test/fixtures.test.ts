@@ -49,3 +49,27 @@ test("embedded formatting can be turned off", async () => {
 test("tabs", async () => {
   expect(await format("<ul>\n<li>a</li>\n</ul>\n", { useTabs: true })).toBe("<ul>\n\t<li>a</li>\n</ul>\n");
 });
+
+test("tag name joined to a mustache is left as written", async () => {
+  const source = '<h{{level}} class="title">\n</h{{level}}>\n';
+  expect(await format(source, { printWidth: 10 })).toBe(source);
+});
+
+test("non-ASCII whitespace doesn't split attributes", async () => {
+  const source = "<img alt=a b class=c>\n";
+  expect(await format(source, { printWidth: 10 })).toBe("<img\n  alt=a b\n  class=c\n>\n");
+});
+
+test("prettier-ignore protects script contents", async () => {
+  const source = "<!-- prettier-ignore -->\n<script>\nvar a=1\n</script>\n";
+  expect(await format(source)).toBe(source);
+});
+
+test("script type is read from the type attribute only", async () => {
+  const template = '<script data-type="module" type="text/x-template">\n<div>{a}</div>\n</script>\n';
+  expect(await format(template)).toBe(template);
+  const query = '<script src="x?type=module">\nvar a=1\n</script>\n';
+  expect(await format(query)).toBe('<script src="x?type=module">\n  var a = 1;\n</script>\n');
+  const module = '<script type = "module">\nvar a=1\n</script>\n';
+  expect(await format(module)).toBe('<script type = "module">\n  var a = 1;\n</script>\n');
+});

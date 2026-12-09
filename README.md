@@ -63,6 +63,53 @@ claims `.hbs`, set it explicitly:
 Respects Prettier's `printWidth`, `tabWidth`, `useTabs`, `bracketSameLine` and
 `embeddedLanguageFormatting` options.
 
+## Usage
+
+Format every template in a theme:
+
+```sh
+npx prettier --write "**/*.hbs"
+```
+
+Check formatting without writing (for CI):
+
+```sh
+npx prettier --check "**/*.hbs"
+```
+
+Or add scripts to your theme's `package.json`:
+
+```json
+{
+  "scripts": {
+    "format": "prettier --write \"**/*.hbs\"",
+    "format:check": "prettier --check \"**/*.hbs\""
+  }
+}
+```
+
+Add a `.prettierignore` for anything you don't want touched, such as built assets:
+
+```
+assets/built
+node_modules
+```
+
+### Editors
+
+Editor integrations that use your project's local Prettier pick the plugin up
+from `.prettierrc`. In VS Code, install the
+[Prettier extension](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
+and make sure it formats Handlebars:
+
+```json
+// .vscode/settings.json
+{
+  "[handlebars]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "prettier.documentSelectors": ["**/*.hbs"]
+}
+```
+
 ## Opting out
 
 ```hbs
@@ -118,10 +165,28 @@ licensed. See the `LICENSE` file in each folder.
 
 Publishing runs from GitHub Actions with
 [npm trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm
-token is stored anywhere:
+token is stored anywhere.
 
-1. Bump `version` in `package.json` and commit.
-2. `git tag v<version> && git push --follow-tags`
+### First release (one time)
+
+A trusted publisher can only be added to a package that already exists, so the
+first version is published by hand:
+
+1. `npm login`
+2. `pnpm publish` (runs `prepublishOnly`: typecheck, test, build)
+3. On npmjs.com, open the package's **Settings → Trusted publishing**, choose
+   **GitHub Actions**, and enter:
+   - Organization or user: `royalfig`
+   - Repository: `prettier-plugin-ghost-hbs`
+   - Workflow filename: `publish.yml`
+   - Allowed actions: allow `npm publish`
+4. Optional: under **Publishing access**, require 2FA and disallow tokens.
+
+### Later releases
+
+1. Bump `version` in `package.json` (e.g. `npm version patch --no-git-tag-version`)
+   and commit.
+2. `git tag -a v<version> -m v<version> && git push --follow-tags`
 
 `publish.yml` checks the tag matches `package.json`, then typechecks, tests,
 builds and publishes with provenance.
